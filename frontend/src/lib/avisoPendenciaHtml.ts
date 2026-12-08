@@ -55,14 +55,61 @@ export type AvisoPendenciaHtmlOptions = {
   nomeCliente: string;
   /** Data URL do QR Code Pix (preferível). Se omitido, usa URL remota. */
   qrCodeSrc?: string;
+  /** Desconto percentual (0–100) aplicado no total do aviso. */
+  descontoPercentual?: number;
 };
+
+function arredondarCentavos(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Rateia o desconto % pelo saldo de cada período.
+ * Os centavos restantes ficam no último item para o somatório fechar.
+ */
+export function ratearValoresComDesconto(
+  saldos: number[],
+  descontoPercentual: number,
+): { valores: number[]; totalOriginal: number; descontoReais: number; totalLiquido: number } {
+  const totalOriginal = arredondarCentavos(saldos.reduce((s, v) => s + v, 0));
+  const pct =
+    Number.isFinite(descontoPercentual) && descontoPercentual > 0
+      ? Math.min(100, descontoPercentual)
+      : 0;
+  if (pct <= 0 || totalOriginal <= 0 || saldos.length === 0) {
+    return {
+      valores: saldos.map((v) => arredondarCentavos(v)),
+      totalOriginal,
+      descontoReais: 0,
+      totalLiquido: totalOriginal,
+    };
+  }
+
+  const descontoReais = arredondarCentavos((totalOriginal * pct) / 100);
+  const totalLiquido = arredondarCentavos(totalOriginal - descontoReais);
+  const valores: number[] = [];
+  let acumulado = 0;
+
+  for (let i = 0; i < saldos.length; i++) {
+    if (i === saldos.length - 1) {
+      valores.push(arredondarCentavos(totalLiquido - acumulado));
+      break;
+    }
+    const parcela = arredondarCentavos((saldos[i] / totalOriginal) * descontoReais);
+    const liquido = arredondarCentavos(saldos[i] - parcela);
+    valores.push(liquido);
+    acumulado = arredondarCentavos(acumulado + liquido);
+  }
+
+  return { valores, totalOriginal, descontoReais, totalLiquido };
+}
 
 /**
  * Monta o HTML institucional do aviso de pendência financeira (A4).
  * Aceita um ou vários períodos (tabela com N linhas + total consolidado).
  */
 export function buildAvisoPendenciaHtml(opts: AvisoPendenciaHtmlOptions): string {
-  const { itens, nomeCliente, qrCodeSrc } = opts;
+  const { itens, nomeCliente, qrCodeSrc, descontoPercentual = 0 } = opts;
   if (!itens.length) {
     throw new Error("Informe ao menos uma dívida para o aviso de pendência.");
   }
@@ -71,8 +118,19 @@ export function buildAvisoPendenciaHtml(opts: AvisoPendenciaHtmlOptions): string
   const ordenados = [...itens].sort((a, b) =>
     (a.vencimento || "").localeCompare(b.vencimento || ""),
   );
-  const totalNumerico = ordenados.reduce((s, i) => s + saldoDevedorItem(i), 0);
-  const valorTotal = formatarMoeda(totalNumerico);
+  const saldos = ordenados.map((i) => saldoDevedorItem(i));
+  const { valores, totalOriginal, descontoReais, totalLiquido } = ratearValoresComDesconto(
+    saldos,
+    descontoPercentual,
+  );
+  const temDesconto = descontoReais > 0;
+  const valorTotal = formatarMoeda(totalLiquido);
+  const valorSubtotal = formatarMoeda(totalOriginal);
+  const valorDesconto = formatarMoeda(descontoReais);
+  const pctExibido =
+    Number.isFinite(descontoPercentual) && descontoPercentual > 0
+      ? Math.min(100, descontoPercentual)
+      : 0;
   const vencimentoMaisAntigo = formatarData(ordenados[0].vencimento);
   const qtdPeriodos = ordenados.length;
   const referenciaResumo =
@@ -81,11 +139,11 @@ export function buildAvisoPendenciaHtml(opts: AvisoPendenciaHtmlOptions): string
   const qrSrc = qrCodeSrc || buildPixQrCodeImageUrl(pix.pixCopiaECola, 280);
 
   const linhasTabela = ordenados
-    .map((item) => {
+    .map((item, idx) => {
       const descricao = (item.descricao || "").trim() || "Honorários / serviços contábeis";
       const referencia = formatarMesAno(item.vencimento);
       const vencimento = formatarData(item.vencimento);
-      const valor = formatarMoeda(saldoDevedorItem(item));
+      const valor = formatarMoeda(valores[idx] ?? saldoDevedorItem(item));
       return `<tr data-pdf-block>
               <td>${escapeHtml(descricao)}</td>
               <td>${escapeHtml(referencia)}</td>
@@ -94,6 +152,24 @@ export function buildAvisoPendenciaHtml(opts: AvisoPendenciaHtmlOptions): string
             </tr>`;
     })
     .join("\n");
+
+  const rodapeTabela = temDesconto
+    ? `<tr data-pdf-block>
+              <td colspan="3">Subtotal</td>
+              <td>${escapeHtml(valorSubtotal)}</td>
+            </tr>
+            <tr data-pdf-block>
+              <td colspan="3">Desconto (${escapeHtml(String(pctExibido).replace(".", ","))}%)</td>
+              <td>−${escapeHtml(valorDesconto)}</td>
+            </tr>
+            <tr data-pdf-block>
+              <td colspan="3">Total pendente</td>
+              <td>${escapeHtml(valorTotal)}</td>
+            </tr>`
+    : `<tr data-pdf-block>
+              <td colspan="3">Total pendente</td>
+              <td>${escapeHtml(valorTotal)}</td>
+            </tr>`;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -366,10 +442,7 @@ export function buildAvisoPendenciaHtml(opts: AvisoPendenciaHtmlOptions): string
             ${linhasTabela}
           </tbody>
           <tfoot>
-            <tr data-pdf-block>
-              <td colspan="3">Total pendente</td>
-              <td>${escapeHtml(valorTotal)}</td>
-            </tr>
+            ${rodapeTabela}
           </tfoot>
         </table>
       </div>

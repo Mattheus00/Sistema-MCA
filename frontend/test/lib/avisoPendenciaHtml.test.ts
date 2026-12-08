@@ -4,7 +4,9 @@ import {
   EMPRESA_COBRANCA,
   buildAvisoPendenciaHtml,
   fetchPixQrCodeDataUrl,
+  ratearValoresComDesconto,
 } from "@/lib/avisoPendenciaHtml";
+import { formatarMoeda } from "@/lib/valorBrasil";
 
 function divida(partial: Partial<Inadimplencia> = {}): Inadimplencia {
   return {
@@ -49,6 +51,43 @@ describe("avisoPendenciaHtml", () => {
     expect(html).toContain("Honorários / serviços contábeis");
     expect(html).toContain("1º vencimento");
     expect(html).toContain("2 períodos");
+  });
+
+  it("sem desconto mantém total original e não mostra linha de desconto", () => {
+    const html = buildAvisoPendenciaHtml({
+      itens: [divida({ valor: 1000 })],
+      nomeCliente: "Ana",
+      descontoPercentual: 0,
+    });
+    expect(html).toContain(formatarMoeda(1000));
+    expect(html).toContain("Total pendente");
+    expect(html).not.toContain("Desconto (");
+    expect(html).not.toContain("Subtotal");
+  });
+
+  it("com desconto 10% mostra subtotal, desconto e total líquido", () => {
+    const html = buildAvisoPendenciaHtml({
+      itens: [
+        divida({ id: "1", valor: 600, vencimento: "2026-01-01" }),
+        divida({ id: "2", valor: 400, vencimento: "2026-02-01" }),
+      ],
+      nomeCliente: "Ana",
+      descontoPercentual: 10,
+    });
+    expect(html).toContain("Subtotal");
+    expect(html).toContain("Desconto (10%)");
+    expect(html).toContain(formatarMoeda(1000));
+    expect(html).toContain(`−${formatarMoeda(100)}`);
+    expect(html).toContain(formatarMoeda(900));
+  });
+
+  it("rateia desconto e fecha centavos no último item", () => {
+    const rateio = ratearValoresComDesconto([100, 50], 10);
+    expect(rateio.totalOriginal).toBe(150);
+    expect(rateio.descontoReais).toBe(15);
+    expect(rateio.totalLiquido).toBe(135);
+    expect(rateio.valores.reduce((s, v) => s + v, 0)).toBeCloseTo(135, 2);
+    expect(rateio.valores).toHaveLength(2);
   });
 
   it("busca QR Code como data URL e faz fallback", async () => {

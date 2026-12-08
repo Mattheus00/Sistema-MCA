@@ -204,6 +204,7 @@ export async function executarBaixarPdfConsolidado(
   setGerandoPdfConsolidado: Dispatch<SetStateAction<boolean>>,
   setModalPdfConsolidado: Dispatch<SetStateAction<boolean>>,
   { setErro, setMensagemSucesso }: Feedback,
+  descontoPercentual = 0,
 ): Promise<void> {
   const emAberto = itens.filter(isInadimplenciaEmAberto);
   if (emAberto.length === 0) {
@@ -213,7 +214,7 @@ export async function executarBaixarPdfConsolidado(
   setGerandoPdfConsolidado(true);
   setErro(null);
   try {
-    await gerarEBaixarAvisoPendenciaPdf(emAberto, nomeCliente);
+    await gerarEBaixarAvisoPendenciaPdf(emAberto, nomeCliente, { descontoPercentual });
     setModalPdfConsolidado(false);
     setMensagemSucesso(
       emAberto.length === 1
@@ -235,6 +236,7 @@ export async function executarEnviarPdfTodasCobrancasPorEmail(
   setGerandoPdfConsolidado: Dispatch<SetStateAction<boolean>>,
   setModalPdfConsolidado: Dispatch<SetStateAction<boolean>>,
   { setErro, setMensagemSucesso }: Feedback,
+  descontoPercentual = 0,
 ): Promise<void> {
   if (!email) {
     setErro("Cadastre o e-mail do cliente para enviar o aviso.");
@@ -248,7 +250,9 @@ export async function executarEnviarPdfTodasCobrancasPorEmail(
   setGerandoPdfConsolidado(true);
   setErro(null);
   try {
-    const { blob, filename } = await gerarAvisoPendenciaPdfBlob(emAberto, nomeCliente);
+    const { blob, filename } = await gerarAvisoPendenciaPdfBlob(emAberto, nomeCliente, {
+      descontoPercentual,
+    });
     const data = await enviarAvisoPendencia(clienteId, blob, filename);
     if (statusEh(data?.statusEnvio, STATUS_ENVIO.ENVIADO)) {
       setModalPdfConsolidado(false);

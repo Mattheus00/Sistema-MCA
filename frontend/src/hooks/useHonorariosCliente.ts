@@ -16,6 +16,7 @@ import {
 } from "@/hooks/honorariosClienteActions";
 import {
   ITENS_POR_PAGINA_HONORARIOS,
+  descontoPercentualNormalizado,
   emailClienteValidoDe,
   resumoHonorarios,
   type ClienteHonorarios,
@@ -42,6 +43,7 @@ export function useHonorariosCliente() {
   const [loadingCobrancaCanal, setLoadingCobrancaCanal] = useState(false);
   const [modalPdfConsolidado, setModalPdfConsolidado] = useState(false);
   const [gerandoPdfConsolidado, setGerandoPdfConsolidado] = useState(false);
+  const [descontoPctDigitado, setDescontoPctDigitado] = useState("");
   const [pagina, setPagina] = useState(1);
   const itensPorPagina = ITENS_POR_PAGINA_HONORARIOS;
   const feedback = { setErro, setMensagemSucesso };
@@ -180,12 +182,14 @@ export function useHonorariosCliente() {
       return;
     }
     setErro(null);
+    setDescontoPctDigitado("");
     setModalPdfConsolidado(true);
   }
 
   function fecharModalPdfConsolidado() {
     if (gerandoPdfConsolidado) return;
     setModalPdfConsolidado(false);
+    setDescontoPctDigitado("");
   }
 
   async function baixarPdfTodasCobrancas() {
@@ -195,6 +199,7 @@ export function useHonorariosCliente() {
       setGerandoPdfConsolidado,
       setModalPdfConsolidado,
       feedback,
+      descontoPercentualNormalizado(descontoPctDigitado),
     );
   }
 
@@ -208,6 +213,7 @@ export function useHonorariosCliente() {
       setGerandoPdfConsolidado,
       setModalPdfConsolidado,
       feedback,
+      descontoPercentualNormalizado(descontoPctDigitado),
     );
   }
 
@@ -241,6 +247,8 @@ export function useHonorariosCliente() {
     loadingCobrancaCanal,
     modalPdfConsolidado,
     gerandoPdfConsolidado,
+    descontoPctDigitado,
+    setDescontoPctDigitado,
     pagina,
     setPagina,
     itensPorPagina,

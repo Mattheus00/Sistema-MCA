@@ -29,6 +29,8 @@ export default function WebInadimplentesHonorarios() {
     loadingCobrancaCanal,
     modalPdfConsolidado,
     gerandoPdfConsolidado,
+    descontoPctDigitado,
+    setDescontoPctDigitado,
     setPagina,
     itensPorPagina,
     nomeCliente,
@@ -100,7 +102,10 @@ export default function WebInadimplentesHonorarios() {
         <ModalPdfConsolidado
           nomeCliente={nomeCliente}
           qtdEmAberto={qtdEmAberto}
+          totalEmAberto={totalEmAberto}
           emailCliente={emailClienteValido()}
+          descontoPctDigitado={descontoPctDigitado}
+          setDescontoPctDigitado={setDescontoPctDigitado}
           gerandoPdfConsolidado={gerandoPdfConsolidado}
           fecharModalPdfConsolidado={fecharModalPdfConsolidado}
           baixarPdfTodasCobrancas={baixarPdfTodasCobrancas}

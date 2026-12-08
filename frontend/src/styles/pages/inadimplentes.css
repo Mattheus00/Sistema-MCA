@@ -347,6 +347,36 @@
   cursor: not-allowed;
 }
 
+.modal-pdf-consolidado__desconto {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+
+.modal-pdf-consolidado__desconto .registro-inadimplencia__input {
+  max-width: 140px;
+}
+
+.modal-pdf-consolidado__previa {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.modal-pdf-consolidado__previa dt {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.modal-pdf-consolidado__previa dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .modal-pagamento__tipo-texto {
   display: flex;
   flex-direction: column;

@@ -243,12 +243,17 @@ function baixarBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+export type GerarAvisoPendenciaOpts = {
+  descontoPercentual?: number;
+};
+
 /**
  * Gera o PDF do aviso de pendência (1 ou mais períodos) e devolve Blob + nome do arquivo.
  */
 export async function gerarAvisoPendenciaPdfBlob(
   itensOuItem: Inadimplencia | Inadimplencia[],
   nomeCliente: string,
+  opts?: GerarAvisoPendenciaOpts,
 ): Promise<{ blob: Blob; filename: string }> {
   const itens = Array.isArray(itensOuItem) ? itensOuItem : [itensOuItem];
   if (itens.length === 0) {
@@ -256,7 +261,12 @@ export async function gerarAvisoPendenciaPdfBlob(
   }
   const filename = nomeArquivoPdf(itens, nomeCliente);
   const qrCodeSrc = await fetchPixQrCodeDataUrl(180);
-  const html = buildAvisoPendenciaHtml({ itens, nomeCliente, qrCodeSrc });
+  const html = buildAvisoPendenciaHtml({
+    itens,
+    nomeCliente,
+    qrCodeSrc,
+    descontoPercentual: opts?.descontoPercentual,
+  });
   const blob = await renderHtmlToPdfBlob(html);
   return { blob, filename };
 }
@@ -267,7 +277,8 @@ export async function gerarAvisoPendenciaPdfBlob(
 export async function gerarEBaixarAvisoPendenciaPdf(
   itensOuItem: Inadimplencia | Inadimplencia[],
   nomeCliente: string,
+  opts?: GerarAvisoPendenciaOpts,
 ): Promise<void> {
-  const { blob, filename } = await gerarAvisoPendenciaPdfBlob(itensOuItem, nomeCliente);
+  const { blob, filename } = await gerarAvisoPendenciaPdfBlob(itensOuItem, nomeCliente, opts);
   baixarBlob(blob, filename);
 }
